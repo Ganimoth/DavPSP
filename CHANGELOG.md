@@ -2,6 +2,8 @@
 
 ## Performance
 - GPU command processing on its own thread, running in parallel with CPU emulation (Vulkan)
+- Short display list updates run on the CPU thread instead of waking the GPU thread
+- Clock polling loops skipped: the CPU idles to the next event (frame pacing spins, e.g. Dante's Inferno)
 - Faster framebuffer rebinds when a pass returns to the same framebuffer
 - Texture cache hashes unreliable textures at most once per frame
 - Texture cache invalidation no longer walks every cached texture
@@ -16,6 +18,7 @@
 
 ## Display
 - Vulkan rotation for portrait panels in landscape housings
+- Vulkan: lines drawn by the GPU instead of expanded on the CPU
 - Fixed clipping with 270° rotation
 - Fixed window size on handhelds
 - Fullscreen by default

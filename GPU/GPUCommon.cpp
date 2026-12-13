@@ -575,6 +575,7 @@ u32 GPUCommon::EnqueueList(u32 listpc, u32 stall, int subIntrBase, PSPPointer<Ps
 	dl.startpc = listpc & 0x0FFFFFFF;
 	dl.pc = listpc & 0x0FFFFFFF;
 	dl.stall = stall & 0x0FFFFFFF;
+	lastStall_[id] = dl.stall;
 	dl.subIntrBase = std::max(subIntrBase, -1);
 	dl.stackptr = 0;
 	dl.signal = PSP_GE_SIGNAL_NONE;
@@ -644,6 +645,10 @@ u32 GPUCommon::DequeueList(int listid) {
 	return 0;
 }
 
+// DavPSP GE thread: a list continuation that releases at most this many bytes of commands runs on the emulation
+// thread (see UpdateStall).
+static constexpr u32 STALL_INLINE_MAX_BYTES = 512;
+
 u32 GPUCommon::UpdateStall(int listid, u32 newstall, bool *runList) {
 	GeWorker::Barrier("UpdateStall");  // DavPSP GE thread
 	*runList = false;
@@ -654,6 +659,19 @@ u32 GPUCommon::UpdateStall(int listid, u32 newstall, bool *runList) {
 		return SCE_KERNEL_ERROR_ALREADY;
 
 	dl.stall = newstall & 0x0FFFFFFF;
+
+	// DavPSP GE thread: the barrier above left the GE thread idle. A small release (a few commands, e.g. Crisis Core:
+	// ~8500 updates/s of ~40 bytes) continues on the emulation thread: posting it to the GE thread cost more in wake-up
+	// and hand-back than the work. Larger releases, the list's first update and wrapped stalls go to the GE thread.
+	if (GeWorker::Enabled() && !GeWorker::OnWorker()) {
+		const u32 prevStall = lastStall_[listid];
+		const u32 newStall = dl.stall;
+		runStallInline_ = prevStall != 0 && newStall >= prevStall && newStall - prevStall <= STALL_INLINE_MAX_BYTES &&
+			(newStall == prevStall || Memory::IsValidRange(prevStall, newStall - prevStall));
+	} else {
+		runStallInline_ = false;
+	}
+	lastStall_[listid] = dl.stall;
 
 	*runList = true;
 	return 0;
@@ -897,6 +915,11 @@ static void RunDLQueueOnGeThread(void *ctx, uint64_t ticks) {
 DLResult GPUCommon::ProcessDLQueue() {
 	if (GeWorker::Enabled() && !GeWorker::OnWorker()) {
 		GeWorker::Barrier("ProcessDLQueue");
+		if (runStallInline_) {
+			// Continuation after a small sceGeListUpdateStallAddr release (see UpdateStall): run here, the GE thread is idle.
+			runStallInline_ = false;
+			return ProcessDLQueueImpl(CoreTiming::GetTicks());
+		}
 		if (!resumingFromDebugBreak_ && !ShouldSplitOverGe() && !recorder_.IsActive() && !dumpNextFrame_ && !dumpThisFrame_) {
 			GeWorker::Post(&RunDLQueueOnGeThread, this, CoreTiming::GetTicks());
 			return DLResult::Done;
