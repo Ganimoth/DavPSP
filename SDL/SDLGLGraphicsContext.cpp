@@ -8,6 +8,7 @@
 #include "Common/System/NativeApp.h"
 #include "Common/System/System.h"
 #include "Common/System/Display.h"
+#include "Common/System/PerfTimes.h"
 #include "Core/Config.h"
 #include "Core/ConfigValues.h"
 #include "Core/System.h"
@@ -443,6 +444,7 @@ int SDLGLGraphicsContext::Init(SDL_Window *&window, int x, int y, int w, int h, 
 #else
 		SDL_GL_SwapWindow(window_);
 #endif
+		perf::AddPresent();
 	});
 
 	renderManager_->SetSwapIntervalFunction([&](int interval) {

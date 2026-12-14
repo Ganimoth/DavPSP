@@ -32,6 +32,7 @@
 - Download cheats button (CWCheat-Database-Plus), with progress; downloads are imported automatically
 - Cheats imported from the database when a game has none
 - HTTPS downloads on Linux
+- Show CPU Usage and Show GPU Usage overlay options: frame times and thread load
 - Defaults:
   - Cheats on
   - Auto frame skip on
@@ -55,3 +56,4 @@
 - Renamed to DavPSP (binary, window title, file outputs), credited as based on PPSSPP
 - Config and memory stick in ~/.config/davpsp
 - Save states in PSP/DAVPSP_STATE
+- Removed the "Check for new versions" setting

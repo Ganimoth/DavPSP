@@ -2540,6 +2540,8 @@ add_library(${CoreLibName} ${CoreLinkType}
 	Core/Screenshot.cpp
 	Core/Screenshot.h
 	Core/System.cpp
+	Core/PerfCounters.cpp
+	Core/PerfCounters.h
 	Core/System.h
 	Core/Util/AtracTrack.cpp
 	Core/Util/AtracTrack.h

@@ -5,6 +5,7 @@
 
 #include "Common/Log.h"
 #include "Common/StringUtils.h"
+#include "Common/System/PerfTimes.h"
 #include "Common/TimeUtil.h"
 
 #include "Common/GPU/Vulkan/VulkanAlloc.h"
@@ -610,6 +611,7 @@ void VulkanRenderManager::CompileThreadFunc() {
 
 void VulkanRenderManager::RenderThreadFunc() {
 	SetCurrentThreadName("VulkanRenderMan");
+	perf::RegisterRenderThread();
 	while (true) {
 		_dbg_assert_(useRenderThread_);
 
@@ -640,6 +642,7 @@ void VulkanRenderManager::RenderThreadFunc() {
 	// Wait for the device to be done with everything, before tearing stuff down.
 	// TODO: Do we really need this? It's probably a good idea, though.
 	vkDeviceWaitIdle(vulkan_->GetDevice());
+	perf::UnregisterRenderThread();
 	VLOG("PULL: Quitting");
 }
 
@@ -1602,6 +1605,7 @@ void VulkanRenderManager::Run(VKRRenderThreadTask &task) {
 		if (!frameData.skipSwap) {
 			VkResult res = frameData.QueuePresent(vulkan_, frameDataShared_);
 			frameTimeHistory_[frameData.frameId].queuePresent = time_now_d();
+			perf::AddPresent();
 			if (res == VK_ERROR_OUT_OF_DATE_KHR) {
 				// We clearly didn't get this in vkAcquireNextImageKHR because of the skipSwap check above.
 				// Do the increment.
