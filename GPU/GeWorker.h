@@ -17,16 +17,16 @@
 #include <cstdint>
 #include <functional>
 
-// DavPSP: display list processing (GPUCommon::ProcessDLQueue) on its own thread, behind DAVPSP_GE_THREAD=1 (Vulkan only).
+// DavPSP: display list processing (GPUCommon::ProcessDLQueue) on its own thread (Vulkan only).
 // The emulation thread posts the work and keeps running the CPU. Every entry point that reads or changes GPU state
 // from the emulation thread calls Barrier() first: it waits until the worker is idle, then runs the calls the worker
 // deferred (CoreTiming events for GE interrupts and syncs, which are not thread-safe).
 // Implemented in GPU/GPUCommon.cpp.
 namespace GeWorker {
 
-// Called from GPU_Init: vulkan = the GPU core is Vulkan. Reads DAVPSP_GE_THREAD once.
+// Called from GPU_Init: vulkan = the GPU core is Vulkan.
 void Configure(bool vulkan);
-// DAVPSP_GE_THREAD=1 and the Vulkan GPU core.
+// The Vulkan GPU core.
 bool Enabled();
 // Emulation thread: runs fn(ctx, ticks) on the worker after any queued work. Starts the thread on first use.
 void Post(void (*fn)(void *ctx, uint64_t ticks), void *ctx, uint64_t ticks);
@@ -43,6 +43,8 @@ bool OnWorker();
 void Defer(std::function<void()> fn);
 // Emulation thread: runs the deferred calls. Cheap when there are none.
 void DrainDeferred();
+// The worker has deferred calls (GE interrupts, syncs, list continuations) not yet run on the emulation thread.
+bool HasDeferred();
 // Emulation thread: WaitIdle + DrainDeferred. who names the call site (a string literal). Does nothing on the worker or when off.
 void Barrier(const char *who);
 // Waits idle and ends the thread (GPU_Shutdown). The next Post starts it again.

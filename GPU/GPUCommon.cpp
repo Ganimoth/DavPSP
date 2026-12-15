@@ -59,20 +59,32 @@ static std::thread g_thread;
 static bool g_running;
 static bool g_quit;
 static std::deque<std::function<void()>> g_jobs;  // run in order
+static std::atomic<int> g_jobsPending{ 0 };        // g_jobs.size(), read by the spinning worker without g_lock
 static std::atomic<bool> g_busy{ false };          // jobs queued or running
+static bool g_workerSleeping;                      // g_lock
 static thread_local bool t_onWorker;
+
+// Before sleeping, the worker spins this long for the next job: waking it costs more than the work of most stall
+// updates (Dante's Inferno ~6800 updates/s, Crisis Core ~10800/s).
+static constexpr int SPIN_US = 300;
 
 static std::mutex g_deferLock;
 static std::vector<std::function<void()>> g_deferred;
 static std::atomic<bool> g_hasDeferred{ false };
+static std::atomic<int> g_deferOutstanding{ 0 };  // deferred calls not yet finished on the emulation thread
 
 void Configure(bool vulkan) {
-	const char *env = getenv("DAVPSP_GE_THREAD");
-	g_enabled = vulkan && env && strcmp(env, "1") == 0;
+	g_enabled = vulkan;
 }
 
 bool Enabled() {
 	return g_enabled;
+}
+
+static inline void CpuRelax() {
+#if defined(__aarch64__)
+	__asm__ __volatile__("yield");
+#endif
 }
 
 static void WorkerMain() {
@@ -80,11 +92,25 @@ static void WorkerMain() {
 	t_onWorker = true;
 	std::unique_lock<std::mutex> lk(g_lock);
 	while (true) {
+		if (g_jobs.empty() && !g_quit) {
+			lk.unlock();
+			const double until = time_now_d() + SPIN_US * 0.000001;
+			int n = 0;
+			while (g_jobsPending.load(std::memory_order_acquire) == 0) {
+				CpuRelax();
+				if ((++n & 63) == 0 && time_now_d() >= until)
+					break;
+			}
+			lk.lock();
+		}
+		g_workerSleeping = true;
 		g_workCv.wait(lk, [] { return !g_jobs.empty() || g_quit; });
+		g_workerSleeping = false;
 		if (g_jobs.empty())
 			break;
 		std::function<void()> job = std::move(g_jobs.front());
 		g_jobs.pop_front();
+		g_jobsPending.fetch_sub(1, std::memory_order_release);
 		lk.unlock();
 		job();
 		lk.lock();
@@ -104,8 +130,10 @@ static void PushLocked(std::function<void()> &&job) {
 		g_running = true;
 	}
 	g_jobs.push_back(std::move(job));
+	g_jobsPending.fetch_add(1, std::memory_order_release);
 	g_busy.store(true, std::memory_order_release);
-	g_workCv.notify_one();
+	if (g_workerSleeping)
+		g_workCv.notify_one();
 }
 
 void Post(void (*fn)(void *ctx, uint64_t ticks), void *ctx, uint64_t ticks) {
@@ -140,6 +168,7 @@ bool OnWorker() {
 void Defer(std::function<void()> fn) {
 	std::lock_guard<std::mutex> guard(g_deferLock);
 	g_deferred.push_back(std::move(fn));
+	g_deferOutstanding.fetch_add(1, std::memory_order_release);
 	g_hasDeferred.store(true, std::memory_order_release);
 }
 
@@ -152,8 +181,14 @@ void DrainDeferred() {
 		calls.swap(g_deferred);
 		g_hasDeferred.store(false, std::memory_order_release);
 	}
-	for (auto &fn : calls)
+	for (auto &fn : calls) {
 		fn();
+		g_deferOutstanding.fetch_sub(1, std::memory_order_release);
+	}
+}
+
+bool HasDeferred() {
+	return g_deferOutstanding.load(std::memory_order_acquire) > 0;
 }
 
 void Barrier(const char *who) {
@@ -178,6 +213,7 @@ void Stop() {
 	lk.unlock();
 	// Calls deferred by the last work would schedule CoreTiming events after shutdown: drop them.
 	std::lock_guard<std::mutex> guard(g_deferLock);
+	g_deferOutstanding.fetch_sub((int)g_deferred.size(), std::memory_order_release);
 	g_deferred.clear();
 	g_hasDeferred.store(false, std::memory_order_release);
 }
@@ -650,6 +686,40 @@ u32 GPUCommon::DequeueList(int listid) {
 static constexpr u32 STALL_INLINE_MAX_BYTES = 512;
 
 u32 GPUCommon::UpdateStall(int listid, u32 newstall, bool *runList) {
+	// DavPSP GE thread: no barrier. The new stall address is set on the GE thread, which then continues the list, so
+	// the emulation thread does not wait for the list to reach the old stall (Crisis Core: ~10000 updates/s). Same
+	// conditions as ProcessDLQueue posting to the GE thread.
+	if (GeWorker::Enabled() && !GeWorker::OnWorker() && !resumingFromDebugBreak_ && !ShouldSplitOverGe() && !recorder_.IsActive() && !dumpNextFrame_ && !dumpThisFrame_) {
+		*runList = false;
+		if (listid < 0 || listid >= DisplayListMaxCount)
+			return SCE_KERNEL_ERROR_INVALID_ID;
+		// The waiting path's answers for a list the GE thread has already finished (read without a barrier: a stale
+		// RUNNING only queues one more update, which the GE thread drops).
+		const DisplayListState state = dls[listid].state;
+		if (state == PSP_GE_DL_STATE_NONE)
+			return SCE_KERNEL_ERROR_INVALID_ID;
+		if (state == PSP_GE_DL_STATE_COMPLETED)
+			return SCE_KERNEL_ERROR_ALREADY;
+		const u32 stall = newstall & 0x0FFFFFFF;
+		lastStall_[listid] = stall;
+		const u64 ticks = CoreTiming::GetTicks();
+		GeWorker::Queue([this, listid, stall, ticks]() {
+			DisplayList &dl = dls[listid];
+			if (dl.state == PSP_GE_DL_STATE_NONE || dl.state == PSP_GE_DL_STATE_COMPLETED)
+				return;
+			dl.stall = stall;
+			// A GE interrupt or sync this thread raised is still waiting for the emulation thread. With the GE thread off
+			// it is raised before the list continues, so the continuation waits for it too: it runs on the emulation
+			// thread after those calls. Crisis Core hung when the list went on first.
+			if (GeWorker::HasDeferred()) {
+				GeWorker::Defer([this]() { ProcessDLQueue(); });
+				return;
+			}
+			ProcessDLQueueImpl(ticks);
+		});
+		return 0;
+	}
+
 	GeWorker::Barrier("UpdateStall");  // DavPSP GE thread
 	*runList = false;
 	if (listid < 0 || listid >= DisplayListMaxCount || dls[listid].state == PSP_GE_DL_STATE_NONE)
@@ -953,6 +1023,13 @@ DLResult GPUCommon::ProcessDLQueueImpl(u64 ticks) {
 		DisplayList &list = dls[listIndex];
 
 		if (list.state == PSP_GE_DL_STATE_PAUSED) {
+			return DLResult::Done;
+		}
+
+		// DavPSP GE thread: a SIGNAL with HANDLER_SUSPEND holds the list until its handler has run; InterruptEnd clears
+		// pendingInterrupt and sceGe's handleResult calls ProcessDLQueue to resume it. Without this, continuations handed
+		// back to the emulation thread ran Crisis Core's list past 8 suspend signals before the first handler ran, and it hung.
+		if (GeWorker::Enabled() && list.pendingInterrupt && list.signal == PSP_GE_SIGNAL_HANDLER_SUSPEND) {
 			return DLResult::Done;
 		}
 

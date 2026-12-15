@@ -3,6 +3,8 @@
 ## Performance
 - GPU command processing on its own thread, running in parallel with CPU emulation (Vulkan)
 - Short display list updates run on the CPU thread instead of waking the GPU thread
+- Faster GPU list updates
+- Smaller GPU memory blocks to reduce stutter
 - Clock polling loops skipped: the CPU idles to the next event (frame pacing spins, e.g. Dante's Inferno)
 - Faster framebuffer rebinds when a pass returns to the same framebuffer
 - Texture cache hashes unreliable textures at most once per frame
@@ -15,6 +17,7 @@
   - svl.q/svr.q, vscmp
   - vh2f/vf2h
 - vsin, vcos, vexp2, vlog2, vasin called directly
+- Faster VFPU sort instructions on ARM64
 
 ## Display
 - Vulkan rotation for portrait panels in landscape housings
