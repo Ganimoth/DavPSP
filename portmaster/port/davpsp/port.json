@@ -1,0 +1,30 @@
+{
+    "version": 4,
+    "name": "davpsp.zip",
+    "items": [
+        "DavPSP.sh",
+        "davpsp"
+    ],
+    "items_opt": [],
+    "attr": {
+        "title": "DavPSP",
+        "porter": [
+            "Ganimoth"
+        ],
+        "desc": "DavPSP v1.0.0, a PSP emulator forked from PPSSPP 1.20.4 and tuned for RK3326 handhelds (R36S and similar). Vulkan by default, with the malisx2 open Vulkan driver bundled for firmwares without one; falls back to GLES.",
+        "inst": "Copy your PSP games (ISO, CSO, CHD, PBP) into ports/davpsp/roms. Settings, saves and states are in ports/davpsp/conf/davpsp/PSP.",
+        "genres": [
+            "other"
+        ],
+        "image": null,
+        "rtr": true,
+        "exp": true,
+        "runtime": [],
+        "reqs": [],
+        "arch": [
+            "aarch64"
+        ],
+        "store": [],
+        "availability": "full"
+    }
+}

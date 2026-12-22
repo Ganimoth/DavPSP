@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<gameList>
+  <game>
+    <path>./DavPSP.sh</path>
+    <name>DavPSP</name>
+    <desc>PSP emulator forked from PPSSPP 1.20.4, tuned for RK3326 handhelds. Vulkan with the malisx2 fallback, else GLES.</desc>
+    <developer>djparentx</developer>
+    <publisher>PortMaster test build</publisher>
+    <genre>Emulator</genre>
+  </game>
+</gameList>
