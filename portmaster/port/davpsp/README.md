@@ -50,7 +50,7 @@ davpsp/
   assets/                         DavPSP's assets (UI, fonts, shaders, flash0)
   vkprobe.aarch64                 checks a Vulkan driver before it is used
   libs.aarch64.vulkan-loader/     Vulkan loader 1.4.341, on the library path with malisx2 only
-  malisx2/                        malisx2 0.7.0 with a relative driver file, libdrm and a libgbm stand-in
+  malisx2/                        malisx2 0.7.3 with a relative driver file, libdrm and a libgbm stand-in
   roms/                           your PSP games
   conf/                           settings and saves, made on first start
   licenses/

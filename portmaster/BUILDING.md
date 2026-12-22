@@ -61,7 +61,7 @@ aarch64-linux-gnu-gcc -O2 -shared -fPIC -fvisibility=hidden -Wl,-soname,libgbm.s
 
 ## 4. Third-party files
 
-- **malisx2 0.7.0** from https://github.com/bmdhacks/malisx2/releases: `libvulkan_malisx2.so` (SHA-256 `da775a58085f37b77fe2666752136a25e47377586628a01782c40abcbd456842`) and `MANIFEST.json`. The port uses its own `malisx2_icd.json` (in `portmaster/malisx2/`), whose library path is relative to the file, instead of the release's, which hard-codes `/storage/malisx2`.
+- **malisx2 0.7.3** from https://github.com/bmdhacks/malisx2/releases: `libvulkan_malisx2.so` and `MANIFEST.json` from `malisx2-0.7.3-aarch64.tar.gz` (SHA-256 `4faed12c39a9bd11bde56ec57c94af8fdcaa532017bd7e6e79b82d3ac58da0a9`; the library's is `d4df0e3c55a6ff7c23c1cfd3fc50c2dd73f078671ca8f4193ff3d3f5036299e7`). The port uses its own `malisx2_icd.json` (in `portmaster/malisx2/`), whose library path is relative to the file, instead of the release's, which hard-codes `/storage/malisx2`.
 - **libdrm** `libdrm.so.2` from the Ubuntu 22.04 arm64 package `libdrm2_2.4.113-2~ubuntu0.22.04.1`. It is used only on firmwares without one.
 - **Vulkan loader** `libvulkan.so.1` 1.4.341, for arm64. The tested copy came from fs2open's prebuilt package (`bin-linux_arm64.tar.gz`, https://github.com/scp-fs2open/scp-prebuilt). It needs to be 1.3.234 or newer, because the launch script relies on `VK_DRIVER_FILES` and `VK_LOADER_LAYERS_DISABLE`.
 
