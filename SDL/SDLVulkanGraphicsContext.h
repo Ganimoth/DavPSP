@@ -38,6 +38,8 @@ public:
 		return draw_;
 	}
 private:
+	bool InitInternal(SDL_Window *&window, int x, int y, int w, int h, int mode, std::string *error_message);
+
 	Draw::DrawContext *draw_ = nullptr;
 	VulkanContext *vulkan_ = nullptr;
 	VulkanRenderManager *renderManager_ = nullptr;

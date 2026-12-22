@@ -1413,6 +1413,9 @@ static int printUsage(const char *progname)
 #undef main
 #endif
 int main(int argc, char *argv[]) {
+	// Handheld port: keep the log in order with stderr (the Vulkan loader, drivers) and complete
+	// when the process aborts
+	setvbuf(stdout, nullptr, _IOLBF, 0);
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h"))
 			return printUsage(argv[0]);

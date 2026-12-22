@@ -1,6 +1,7 @@
 #define __STDC_LIMIT_MACROS
 
 #include <cstdlib>
+#include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <iostream>
@@ -128,6 +129,19 @@ VkResult VulkanContext::CreateInstance(const CreateInfo &info) {
 		vkEnumerateInstanceVersion(&vulkanInstanceApiVersion_);
 		vulkanInstanceApiVersion_ &= 0xFFFFF000;  // Remove patch version.
 		vulkanInstanceApiVersion_ = std::min(VK_API_VERSION_1_4, vulkanInstanceApiVersion_);
+	}
+	{
+		// Handheld port: cap the API version the instance asks for. With the bundled 1.4 loader,
+		// malisx2 (manifest api_version 1.3.0) gave no usable GPU at 1.4; the launch script sets 1.1,
+		// the version vkprobe checks it with.
+		const char *cap = getenv("DAVPSP_VULKAN_API_VERSION");
+		unsigned major = 0, minor = 0;
+		if (cap && sscanf(cap, "%u.%u", &major, &minor) == 2) {
+			uint32_t capVersion = VK_MAKE_API_VERSION(0, major, minor, 0);
+			if (vulkanInstanceApiVersion_ > capVersion)
+				vulkanInstanceApiVersion_ = capVersion;
+			fprintf(stderr, "DavPSP: Vulkan instance API version capped at %u.%u (DAVPSP_VULKAN_API_VERSION)\n", major, minor);
+		}
 		std::string versionString = FormatAPIVersion(vulkanInstanceApiVersion_);
 		INFO_LOG(Log::G3D, "Detected Vulkan API version: %s", versionString.c_str());
 	}
@@ -266,6 +280,11 @@ VkResult VulkanContext::CreateInstance(const CreateInfo &info) {
 	gpu_count = 0;
 #else
 	res = vkEnumeratePhysicalDevices(instance_, &gpu_count, nullptr);
+	// Handheld port: a failed count used to leave gpu_count at 1 and go on with an invalid handle
+	fprintf(stderr, "DavPSP: vkEnumeratePhysicalDevices: result %d, %u device(s), instance API %u.%u\n", (int)res, gpu_count,
+		VK_API_VERSION_MAJOR(vulkanInstanceApiVersion_), VK_API_VERSION_MINOR(vulkanInstanceApiVersion_));
+	if (res != VK_SUCCESS && res != VK_INCOMPLETE)
+		gpu_count = 0;
 #endif
 	if (gpu_count <= 0) {
 		ERROR_LOG(Log::G3D, "Vulkan driver found but no supported GPU is available");
@@ -279,6 +298,16 @@ VkResult VulkanContext::CreateInstance(const CreateInfo &info) {
 	physical_devices_.resize(gpu_count);
 	physicalDeviceProperties_.resize(gpu_count);
 	res = vkEnumeratePhysicalDevices(instance_, &gpu_count, physical_devices_.data());
+	physical_devices_.resize(gpu_count);
+	physicalDeviceProperties_.resize(gpu_count);
+	for (uint32_t i = 0; i < gpu_count; i++)
+		fprintf(stderr, "DavPSP: physical device %u: %p\n", i, (void *)physical_devices_[i]);
+	if (res == VK_SUCCESS && gpu_count == 0) {
+		init_error_ = "No Vulkan physical devices found";
+		vkDestroyInstance(instance_, nullptr);
+		instance_ = nullptr;
+		return VK_ERROR_INITIALIZATION_FAILED;
+	}
 	if (res != VK_SUCCESS) {
 		init_error_ = "Failed to enumerate physical devices";
 		vkDestroyInstance(instance_, nullptr);
