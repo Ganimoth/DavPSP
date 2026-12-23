@@ -39,6 +39,7 @@ malisx2 needs Arm's kbase kernel driver (`/dev/mali0`), so it runs on firmwares 
 - The GPU count is checked before DavPSP uses the handles, and its log is line-buffered so that it survives a crash.
 - `DAVPSP_VULKAN_API_VERSION` (e.g. `1.1`) caps the Vulkan API version DavPSP asks for; by default it asks for the loader's, 1.4 with the bundled loader. The script doesn't set it: the dArkOS crash it was meant for turned out to be the libmali symbol clash below.
 - The Vulkan loader is opened with `RTLD_DEEPBIND`. On Rockchip firmwares the emulator's libEGL/libGLESv2 are the Mali blob (libmali), which also exports `vk*` functions; without it the loader handed out some of libmali's functions, and with malisx2 it aborted with "vkGetPhysicalDeviceProperties2: Invalid physicalDevice". This was the cause of the dArkOS crash.
+- With SDL2 drivers DavPSP has no Vulkan surface code for, it presents through `VK_KHR_display` only when no compositor runs (`WAYLAND_DISPLAY` and `DISPLAY` unset); otherwise Vulkan fails cleanly and DavPSP falls back to GLES. Wayland itself (sway on ROCKNIX) is supported: the build has Vulkan Wayland WSI.
 - On kmsdrm, DavPSP releases the DRM master held by SDL2, so that a driver presenting through `VK_KHR_display` can set the mode (needed for malisx2 on AmberELEC). If Vulkan fails, it takes the master back for the GLES fallback. `DAVPSP_DRM_DROP_MASTER=0` turns this off.
 
 ## Folder
@@ -61,7 +62,7 @@ The emulator links the firmware's SDL2, GLES/EGL and libcurl (`libcurl.so.4`, us
 
 ## Building
 
-Cross build on Ubuntu 22.04 x86_64. The steps, from the arm64 sysroot to the zipped port folder, are in `portmaster/BUILDING.md` on the `handheld-malisx2` branch of the DavPSP source.
+Cross build on Ubuntu 22.04 x86_64. The steps, from the arm64 sysroot to the zipped port folder, are in `portmaster/BUILDING.md` on the `malisx2` branch of https://github.com/Ganimoth/DavPSP.
 
 ## Licenses
 

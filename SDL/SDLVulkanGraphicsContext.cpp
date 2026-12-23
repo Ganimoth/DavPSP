@@ -212,7 +212,18 @@ bool SDLVulkanGraphicsContext::InitInternal(SDL_Window *&window, int x, int y, i
 #endif
 	default:
 #if defined(VK_USE_PLATFORM_DISPLAY_KHR)
-		// Handheld port: any other SDL2 driver without a compositor (fbdev): present to the display
+		// Handheld port: any other SDL2 driver without a compositor (fbdev): present to the display.
+		// Under a compositor the display belongs to it, so VK_KHR_display can't work: fail cleanly, and
+		// DavPSP falls back to GLES (e.g. a Wayland window in a build without Wayland WSI).
+		if (getenv("WAYLAND_DISPLAY") || getenv("DISPLAY")) {
+			fprintf(stderr, "Vulkan subsystem %d is not supported by this build, and a compositor owns the display\n", sys_info.subsystem);
+			*error_message = "Vulkan window system not supported by this build";
+			vulkan_->DestroyDevice();
+			vulkan_->DestroyInstance();
+			delete vulkan_;
+			vulkan_ = nullptr;
+			return false;
+		}
 		fprintf(stderr, "Vulkan subsystem %d: presenting through VK_KHR_display\n", sys_info.subsystem);
 		vulkan_->InitSurface(WINDOWSYSTEM_DISPLAY, nullptr, nullptr);
 #else

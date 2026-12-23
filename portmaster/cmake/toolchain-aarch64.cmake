@@ -24,3 +24,7 @@ set(ENV{PKG_CONFIG_LIBDIR} "${DAVPSP_SYSROOT}/usr/lib/aarch64-linux-gnu/pkgconfi
 set(ENV{PKG_CONFIG_PATH} "")
 set(ENV{PKG_CONFIG_SYSROOT_DIR} "")
 include_directories(SYSTEM ${DAVPSP_SYSROOT}/usr/include/aarch64-linux-gnu ${DAVPSP_SYSROOT}/usr/include)
+# Wayland headers (Vulkan Wayland WSI, used under ROCKNIX's sway) from the sysroot, never the host's
+foreach(_wl CLIENT SERVER EGL CURSOR)
+  set(WAYLAND_${_wl}_INCLUDE_DIR "${DAVPSP_SYSROOT}/usr/include" CACHE PATH "" FORCE)
+endforeach()

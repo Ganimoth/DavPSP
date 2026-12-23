@@ -15,15 +15,15 @@ sudo apt install gcc-aarch64-linux-gnu g++-aarch64-linux-gnu cmake make git pyth
 Download the arm64 packages for SDL2, GLES/EGL and curl and unpack them into a sysroot folder. Nothing is installed: `apt-get download` only needs arm64 enabled as a package architecture (`sudo dpkg --add-architecture arm64`, plus `ports.ubuntu.com` sources for arm64):
 
 ```bash
-mkdir -p debs sysroot && cd debs && apt-get download libsdl2-dev:arm64 libsdl2-2.0-0:arm64 libgles-dev:arm64 libgles2:arm64 libegl-dev:arm64 libegl1:arm64 libglvnd0:arm64 libgl-dev:arm64 libgl1:arm64 libglx0:arm64 libcurl4-openssl-dev:arm64 libcurl4:arm64 libvulkan-dev:arm64 && for d in *.deb; do dpkg-deb -x $d ../sysroot; done && cd ..
+mkdir -p debs sysroot && cd debs && apt-get download libsdl2-dev:arm64 libsdl2-2.0-0:arm64 libgles-dev:arm64 libgles2:arm64 libegl-dev:arm64 libegl1:arm64 libglvnd0:arm64 libgl-dev:arm64 libgl1:arm64 libglx0:arm64 libcurl4-openssl-dev:arm64 libcurl4:arm64 libvulkan-dev:arm64 libwayland-dev:arm64 libwayland-client0:arm64 libwayland-server0:arm64 libwayland-cursor0:arm64 libwayland-egl1:arm64 && for d in *.deb; do dpkg-deb -x $d ../sysroot; done && cd ..
 ```
 
-The build links the firmware's own copies of these libraries; the sysroot only provides headers and link stubs.
+The build links the firmware's own copies of these libraries; the sysroot only provides headers and link stubs. The Wayland packages only provide headers for Vulkan under a Wayland compositor (sway on ROCKNIX): the emulator doesn't link against them.
 
 ## 2. The emulator
 
 ```bash
-git clone --recursive -b handheld-malisx2 <your fork of DavPSP> src
+git clone --recursive -b malisx2 https://github.com/Ganimoth/DavPSP.git src
 ```
 
 From the folder that contains `src` and `sysroot`:
@@ -33,7 +33,7 @@ mkdir -p build && cd build && DAVPSP_SYSROOT=$PWD/../sysroot cmake ../src -G "Un
   -DCMAKE_TOOLCHAIN_FILE=$PWD/../src/portmaster/cmake/toolchain-aarch64.cmake -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_FLAGS=-mcpu=cortex-a35 -DCMAKE_CXX_FLAGS=-mcpu=cortex-a35 \
   -DARM64=ON -DUSING_GLES2=ON -DUSING_EGL=OFF -DUSING_FBDEV=ON -DUSING_X11_VULKAN=OFF \
-  -DUSE_WAYLAND_WSI=OFF -DUSE_VULKAN_DISPLAY_KHR=ON -DUSE_DISCORD=OFF -DHEADLESS=OFF -DUNITTEST=OFF \
+  -DUSE_WAYLAND_WSI=ON -DUSE_VULKAN_DISPLAY_KHR=ON -DUSE_DISCORD=OFF -DHEADLESS=OFF -DUNITTEST=OFF \
   -DUSE_SYSTEM_FFMPEG=OFF -DUSE_SYSTEM_LIBZIP=OFF -DUSE_SYSTEM_ZSTD=OFF -DUSE_SYSTEM_SNAPPY=OFF \
   -DUSE_SYSTEM_FREETYPE=OFF -DUSE_SYSTEM_LIBPNG=OFF -DUSE_CCACHE=OFF \
   -DCMAKE_EXE_LINKER_FLAGS="-L$PWD/../sysroot/usr/lib/aarch64-linux-gnu -Wl,--as-needed -Wl,--unresolved-symbols=ignore-in-shared-libs"
